@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><!-- v276 (영태): viewport-fit=cover = 안드로이드 15 화면 끝까지 그릴 때 상태표시줄 높이(safe-area) 읽기 --><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><!-- v254: 도현체·Pretendard = 저장소 안 글꼴 파일 (오프라인) --><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;text=%EB%8B%A4%EC%9D%8C%20%EC%8A%A4%ED%85%8C%EC%9D%B4%EC%A7%80%ED%84%B0%EC%B9%98&amp;display=swap"><!-- v237: 다음 스테이지/터치 화면용 주아체(쓰는 글자만) --><link rel="preload" href="assets/fonts/DoHyeon-254.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/PretendardVariable-254.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:"Do Hyeon";src:url(assets/fonts/DoHyeon-254.woff2) format("woff2");font-weight:400;font-style:normal;font-display:block}@font-face{font-family:"Pretendard";src:url(assets/fonts/PretendardVariable-254.woff2) format("woff2-variations"),url(assets/fonts/PretendardVariable-254.woff2) format("woff2");font-weight:45 930;font-style:normal;font-display:block}</style>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <script>/* v52: stale-cache guard — if the server has a newer build than this cached page, reload it */
-const BUILD='v294';
+const BUILD='v295';
 (function(){try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='(v\d+)'/);if(m&&+m[1].slice(1)>+BUILD.slice(1)&&sessionStorage.getItem('ac_rl_'+m[1])!==location.href){sessionStorage.setItem('ac_rl_'+m[1],location.href);const u=new URL(location.href);u.searchParams.set('v',m[1].slice(1));location.replace(u.toString());}}).catch(()=>{});}catch(e){}
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});})();</script>
 <title>체인지탱크탱크</title>
@@ -4380,6 +4380,15 @@ function inBand(x,y,a,L,w){const dx=P.x-x,dy=P.y-y,f=dx*Math.cos(a)+dy*Math.sin(
 function inFan(x,y,a,R,h){const d=Math.hypot(P.x-x,P.y-y);return d<R+P.r&&(d<P.r*1.5||aDiff(Math.atan2(P.y-y,P.x-x),a)<h);}
 function inCirc(x,y,R){return Math.hypot(P.x-x,P.y-y)<R+P.r;}
 const dust=(x,y,r)=>FX.push({k:'dust',x,y,life:.4,r});
+/* v295 (영태): 쇄석 압착기·협곡 압착대장 슬램 — 경고 끝나면 B 호박색 섬광+파편(0.55s, 맞든 안 맞든). 피해 판정은 그대로. 예고 중 적이 죽으면 재생 안 함(기존과 같음). 흰 화면 없음. */
+const M2B=[];window.M2B=M2B;const m2eo=t=>{t=Math.max(0,Math.min(1,t));return 1-(1-t)*(1-t);},m2ei=t=>{t=Math.max(0,Math.min(1,t));return t*t;};
+function slamBurst(x,y,an,R,h){const rnd=Math.random,deb=[],cols=['#3A3530','#C44E1C','#FFB347','#5A3220'];for(let i=0;i<14;i++){const u=.2+rnd()*.75,ag=an+(rnd()*2-1)*h*.88,d=u*R,sp=90+rnd()*120,spr=ag+(rnd()-.5)*.7;deb.push({x:x+Math.cos(ag)*d,y:y+Math.sin(ag)*d,vx:Math.cos(spr)*sp,vy:Math.sin(spr)*sp-(20+rnd()*40),rot:rnd()*Math.PI*2,rv:(rnd()-.5)*10,s:2.2+rnd()*3.3,c:cols[i%4],delay:rnd()*.04});}M2B.push({t:0,x,y,an,R,h,deb});}
+function tickBurst(dt){for(let i=M2B.length-1;i>=0;i--){M2B[i].t+=dt;if(M2B[i].t>=.55)M2B.splice(i,1);}}
+function fanBP(b,r,hm){const h=hm==null?b.h:hm;cx.beginPath();cx.moveTo(b.x,b.y);cx.arc(b.x,b.y,Math.max(.1,r),b.an-h,b.an+h);cx.closePath();}
+function drawBurstFloor(){const pf=px;for(const b of M2B){const bt=b.t,fade=bt<=.07?m2eo(bt/.07):1-m2ei((bt-.07)/.48),a=Math.max(0,Math.min(1,fade));if(a>.01){fanBP(b,b.R);cx.fillStyle='rgba(255,152,40,'+(0.70*a)+')';cx.fill();cx.save();fanBP(b,b.R*.62,b.h*.9);cx.fillStyle='rgba(255,196,80,'+(0.40*a)+')';cx.fill();cx.restore();fanBP(b,b.R);cx.lineJoin='round';cx.strokeStyle='#5A2208';cx.lineWidth=pf(7);cx.stroke();cx.strokeStyle='#FFB347';cx.lineWidth=pf(4);cx.stroke();}if(bt<=.20){const u=Math.min(1,bt/.20),rr=b.R*(.86+.22*m2eo(u)),aa=.90*(1-m2ei(u));cx.save();cx.strokeStyle='#FF8A1A';cx.globalAlpha=aa;cx.lineWidth=pf(5);cx.lineCap='round';cx.beginPath();cx.arc(b.x,b.y,rr,b.an-b.h,b.an+b.h);cx.stroke();cx.restore();}}}
+function drawBurstDebris(){const grav=80,life=.55;for(const b of M2B){for(const p of b.deb){const t=b.t-p.delay;if(t<0||t>life)continue;const u=t/life,x=p.x+p.vx*t,y=p.y+p.vy*t+grav*t*t;cx.save();cx.translate(x,y);cx.rotate(p.rot+p.rv*t);cx.globalAlpha=1-m2ei(u);cx.fillStyle=p.c;cx.strokeStyle='rgba(20,12,8,.85)';cx.lineWidth=.7;cx.beginPath();cx.moveTo(p.s,0);cx.lineTo(p.s*.3,p.s*.7);cx.lineTo(-p.s*.7,p.s*.25);cx.lineTo(-p.s*.2,-p.s*.7);cx.closePath();cx.fill();cx.stroke();cx.restore();}}cx.globalAlpha=1;}
+
+window.drawBurstFloor=drawBurstFloor;window.drawBurstDebris=drawBurstDebris;{const pe=window.POSTEN;window.POSTEN=function(){if(pe)pe();if(window.AWKON&&AWKON())return;try{drawBurstDebris();}catch(err){console.error(err);}};}
 /* v222 (영태): 쌍집게 채굴기 두 번째 스킬 '쌍집게 내려찍기' — 가까이 오면 앞 양쪽 집게 자리 겹친 두 원(반경 85) 1.3초 예고 후 내려찍기 (한 번 피해 13%, 쿨 7초). 먼 거리는 기존 집게 돌진 그대로 */
 const CS2={R0:270,r:85,f:80,sd:55,wn:1.3,cd:7,dmg:.13};const CS2c=e=>{const c=Math.cos(e.ca),s=Math.sin(e.ca),fx=e.x+c*(e.r+CS2.f),fy=e.y+s*(e.r+CS2.f);return[-1,1].map(k=>[fx-s*k*CS2.sd,fy+c*k*CS2.sd]);};
 /* ---- regular / elite / mid state machines (run after the base AI; base movement undone while busy) ---- */
@@ -4410,7 +4419,7 @@ function post(dt){if(DIFF===1&&!T15)for(const e of EN){if(e.dead||e._h2||e.mb||e
  else if(R==='heavy'||R==='elite'){/* 쇄석 압착기 / 협곡 압착대장: front fan, roller slam (elite: wider, then backs off) */
   const el=R==='elite',FR=el?e.r*2+70:e.r*2+45,FH=el?1.25:.85;
   if(S==='walk'){if(e.m2t<=0&&dd<FR-10){e.m2='warn';e.m2t=WN;e.wk='fan';e.wL=FR;e.wH=FH;e.ca=a;}}
-  else if(S==='warn'){if(e.m2t<=0){if(inFan(e.x,e.y,e.ca,FR,FH))hitP(e.dmg,el?'m2elite':'m2slam');dust(e.x+Math.cos(e.ca)*e.r*1.4,e.y+Math.sin(e.ca)*e.r*1.4,e.r);if(el){M2S.eslam++;e.m2='back';e.m2t=.6;M2S.eback++;}else{M2S.slam++;e.m2='rest';e.m2t=.7;}}}
+  else if(S==='warn'){if(e.m2t<=0){if(inFan(e.x,e.y,e.ca,FR,FH))hitP(e.dmg,el?'m2elite':'m2slam');slamBurst(e.x,e.y,e.ca,FR,FH);/* v295 (영태): B 연출, 맞든 안 맞든. 모래색 dust 교체 */if(el){M2S.eslam++;e.m2='back';e.m2t=.6;M2S.eback++;}else{M2S.slam++;e.m2='rest';e.m2t=.7;}}}
   else if(S==='back'){if(!frz){e.x-=Math.cos(e.ca)*e.spd*1.3*dt;e.y-=Math.sin(e.ca)*e.spd*1.3*dt;}if(e.m2t<=0){e.m2='rest';e.m2t=.5;}}
   else if(S==='rest'&&e.m2t<=0){e.m2='walk';e.m2t=2.4;}}
  else if(R==='mid'){/* v137f: 쌍집게 채굴기 charge-grab: static band 1.2s (dir locked) -> 420 @1000/s, claws wide open -> grab r90 front, 18% maxHP once -> claws close, 6s cd */
@@ -4451,7 +4460,7 @@ boss2Upd=function(b,dt){b.bt2=(b.bt2||0)+dt;if(b._q==null){b._q=0;b._g=2.5;}
  if(b.st==='m2dig'){b._nc137=G.t+.1;if(b.tm<=0){b.st='m2bur';b.tm=2.0;b._bur=1;b._bx=clamp(P.x,60,WORLD-60);b._by=clamp(P.y,60,WORLD-60);b._sx=b.x;b._sy=b.y;M2S.burrow=(M2S.burrow||0)+1;}return 1;}
  if(b.st==='m2bur'){b._nc137=G.t+.1;const u=Math.min(1,(2.0-b.tm)/1.5);b.x=b._sx+(b._bx-b._sx)*u;b.y=b._sy+(b._by-b._sy)*u;if(b.tm<=0){b._bur=0;b.x=b._bx;b.y=b._by;if(window.LG157)LG157({x:b._bx,y:b._by,r:160,src:b});if(inCirc(b._bx,b._by,160))hitP(FD(D2()),'m2burrow');for(let i=0;i<4;i++)dust(b.x+Math.cos(i*1.57)*60,b.y+Math.sin(i*1.57)*60,26);b.st='walk';b.tm=99;b._q=0;b._g=2.5;}return 1;}
  return 0;};
-const _up=update;update=function(dt){const on=window.AWKON&&AWKON();if(!on)pre();const t0=G.t;_up(dt);if(!on&&G.t-t0>0)post(G.t-t0);};
+const _up=update;update=function(dt){const on=window.AWKON&&AWKON();if(!on)pre();const t0=G.t;_up(dt);const d=G.t-t0;if(d>0)tickBurst(d);if(!on&&d>0)post(d);};
 /* ---- drawing: floor warnings under the enemy, attack pose frames ---- */
 function band(x,y,a,L,w,k,line,o,sb){WV7.band(x,y,a,L,w,k,px,!line);if(o)WV7.live(o,sb||0,'band',[x,y,a,L,w,px,!line]);}/* v107: charge = arrow band; line = rail */
 function fan(x,y,a,R,h,k,o){const P=m=>{cx.beginPath();cx.moveTo(x,y);cx.arc(x,y,R*m,a-h,a+h);cx.closePath();};cx.save();WV7.warn(P,Math.min(1,k),px);cx.restore();if(o)WV7.live(o,'f','warn',[P,px]);}
@@ -8475,4 +8484,8 @@ function PLAYAD276(ok,no){if(SAVE.noads){ok();return;}if(NAT276()){Capacitor.Plu
 function GRANT276(list){SAVE.ptk276=SAVE.ptk276||[];const AB=Capacitor.Plugins.AppBridge;for(const p of list||[]){if(!p||p.state!==1)continue;for(const id of p.products||[]){if(DIA276[id]){if(!SAVE.ptk276.includes(p.token)){SAVE.dia=(SAVE.dia||0)+DIA276[id];SAVE.ptk276.push(p.token);if(SAVE.ptk276.length>300)SAVE.ptk276.shift();saveS();}AB.consume({token:p.token}).catch(()=>{});}else if(NOADS_ID276&&id===NOADS_ID276){if(!SAVE.noads){SAVE.noads=1;saveS();}if(!p.acknowledged)AB.acknowledge({token:p.token}).catch(()=>{});}}}}
 function BUY276(pid,done){if(!NAT276())return false;Capacitor.Plugins.AppBridge.purchase({productId:pid}).then(r=>{GRANT276(r&&r.purchases);done&&done(true);}).catch(()=>{done&&done(false);});return true;}
 if(NAT276()){try{Capacitor.Plugins.AppBridge.queryPurchases().then(r=>GRANT276(r&&r.purchases)).catch(()=>{});}catch(e){}}/* 앱 켤 때 못 받은 구매(다이아)·광고 제거 복구 */
+</script>
+
+<script>/* v295 (영태): B 슬램 섬광은 경고 잔상(ash) 위에 그림 — 승인된 시안처럼 호박색이 보이게 */
+(function(){if(typeof MAP==='undefined'||MAP!==2||typeof drawBurstFloor!=='function')return;const pp=window.POSTPOOL;window.POSTPOOL=function(){if(pp)pp();if(window.AWKON&&AWKON())return;try{drawBurstFloor();}catch(err){console.error(err);}};})();
 </script>
