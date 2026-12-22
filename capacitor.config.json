@@ -1,8 +1,14 @@
 {
-  "appId": "com.ashencaravan.test",
-  "appName": "잿빛 성전차",
+  "appId": "com.ppiyakgames.changetanktank",
+  "appName": "체인지탱크탱크",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
   }
 }

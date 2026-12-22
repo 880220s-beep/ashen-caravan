@@ -12,3 +12,7 @@ android/local.properties
 android/captures/
 android/*.iml
 android/app/*.iml
+keys/
+android/keystore.properties
+android/app/google-services.json
+release/
