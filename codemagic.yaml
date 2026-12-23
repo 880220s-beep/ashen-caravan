@@ -465,10 +465,9 @@ workflows:
           echo "Latest TestFlight build number: $LATEST_BUILD_NUMBER -> Next: $NEXT_BUILD_NUMBER"
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9][0-9]*;/CURRENT_PROJECT_VERSION = $NEXT_BUILD_NUMBER;/g" "$CM_BUILD_DIR/$XCODE_PROJECT/project.pbxproj"
           grep -nF "CURRENT_PROJECT_VERSION = $NEXT_BUILD_NUMBER;" "$CM_BUILD_DIR/$XCODE_PROJECT/project.pbxproj"
-      - name: Set up code signing (TestFlight internal only)
+      - name: Set up code signing (App Store)
         script: |
-          xcode-project use-profiles \
-            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+          xcode-project use-profiles
       - name: Inject real iOS AdMob IDs from Codemagic secrets
         script: |
           set -eo pipefail
