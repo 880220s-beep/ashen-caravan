@@ -125,7 +125,7 @@ workflows:
           stamp "+90s"
           xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_03_90s.png"
 
-          # ===== Build #4: automatic taps (Maestro CLI) =====
+          # ===== Build #4/#6: automatic taps (Maestro CLI) =====
           TAP_LOG="$SHOT_DIR/tap_log.txt"
           : > "$TAP_LOG"
           tlog() { echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") $*" | tee -a "$TAP_LOG"; }
@@ -181,6 +181,24 @@ workflows:
           if __name__ == "__main__":
               sys.exit(main())
           PY
+          BRIGHT="$CM_BUILD_DIR/deploy_bright.py"
+          cat > "$BRIGHT" <<'PY'
+          import sys
+          from PIL import Image
+          im = Image.open(sys.argv[1]).convert("RGB")
+          w, h = im.size
+          px = im.load()
+          n = tot = 0
+          for y in range(int(h * 0.745), int(h * 0.795), 2):
+              for x in range(int(w * 0.1), int(w * 0.9), 2):
+                  r, g, b = px[x, y]
+                  tot += 1
+                  if r > 220 and 150 < g < 230 and b < 90:
+                      n += 1
+          frac = n / float(tot) if tot else 0.0
+          print("%.3f" % frac)
+          sys.exit(0 if frac > 0.5 else 1)
+          PY
           if ! python3 -c "import PIL" > /dev/null 2>&1; then
             tlog "Pillow missing; installing"
             python3 -m pip install --quiet --user pillow >> "$TAP_LOG" 2>&1 || tlog "pip install pillow failed"
@@ -221,6 +239,17 @@ workflows:
             maestro_flow "$CM_BUILD_DIR/taptext_$2.yaml" "$SHOT_DIR/maestro_taptext_$2.log"
           }
 
+          tap_text_required() {
+            # $1 = regex text, $2 = label ; fails if the text is not found
+            printf 'appId: com.ppiyakgames.changetanktank\n---\n- tapOn:\n    text: "%s"\n' "$1" > "$CM_BUILD_DIR/taptext_$2.yaml"
+            stamp "tap text $2"
+            tlog "tap text $2 ($1)"
+            local rc=0
+            timeout 240 maestro --udid "$UDID" test "$CM_BUILD_DIR/taptext_$2.yaml" > "$SHOT_DIR/maestro_taptext_$2.log" 2>&1 || rc=$?
+            tlog "tap text $2 exit=$rc"
+            return $rc
+          }
+
           if [ "$MAESTRO_OK" = "1" ]; then
             # warm up the Maestro iOS driver once (hierarchy dump), with timeout
             timeout 240 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_before.txt" 2>&1 || tlog "hierarchy before exit=$?"
@@ -251,16 +280,34 @@ workflows:
           stamp "after popups"
           xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_06_home_after_popups.png"
 
-          # C) Tap Deploy, if its button is detected and no Continue popup is covering it
+          # C) Build #6: Tap Deploy after popups close (text tap, fallback point tap at 50%,78%)
           CONT2="$(python3 "$DETECT" "$SHOT_DIR/sim_06_home_after_popups.png" continue 2>>"$TAP_LOG" || true)"
-          DEP="$(python3 "$DETECT" "$SHOT_DIR/sim_06_home_after_popups.png" deploy 2>>"$TAP_LOG" || true)"
-          if [ -n "$CONT2" ]; then
+          DEPLOY_TAPPED=0
+          if [ "$MAESTRO_OK" != "1" ]; then
+            tlog "maestro unavailable; no Deploy tap"
+          elif [ -n "$CONT2" ]; then
             tlog "Continue popup still visible after popups step; skip Deploy tap"
-          elif [ "$MAESTRO_OK" = "1" ] && [ -n "$DEP" ]; then
-            tap_point "$DEP" "deploy"
           else
-            tlog "Deploy button not detected or maestro unavailable; no Deploy tap"
+            timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_before_deploy.txt" 2>&1 || true
+            if grep -q '"Deploy"' "$SHOT_DIR/maestro_hierarchy_before_deploy.txt"; then
+              tlog "Deploy text found in hierarchy"
+            else
+              tlog "Deploy text not found in hierarchy; still trying text tap"
+            fi
+            if tap_text_required "Deploy" "deploy_text"; then
+              DEPLOY_TAPPED=1
+            fi
+            sleep 5
+            xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_06b_after_deploy_text.png" || true
+            if python3 "$BRIGHT" "$SHOT_DIR/sim_06b_after_deploy_text.png" >> "$TAP_LOG" 2>&1; then
+              tlog "Deploy button still visible after text tap; fallback point tap 50%,78%"
+              tap_point "50% 78%" "deploy_point"
+              DEPLOY_TAPPED=1
+            else
+              tlog "Deploy button no longer visible after text tap (screen changed)"
+            fi
           fi
+          tlog "Deploy tap attempted: $DEPLOY_TAPPED"
           sleep 5
           stamp "after Deploy +5s"
           xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_07_after_deploy_5s.png"
