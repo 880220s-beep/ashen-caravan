@@ -31,8 +31,6 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSUserTrackingUsageDescription</key>
-	<string>맞춤형 광고를 제공하기 위해 추적 권한을 요청해요. 허용하지 않아도 게임을 정상적으로 즐길 수 있어요.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

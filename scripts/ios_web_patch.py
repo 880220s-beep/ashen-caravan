@@ -41,6 +41,7 @@ IOS_CSS = (
     "<style>"
     ".iosrp{flex:0 0 auto;display:none;justify-content:center;padding:8px 8px 2px}"
     ".iosrp button{font-size:14px;padding:7px 16px;min-height:36px;opacity:.92}"
+    "html.ios-no-iap #noads278,html.ios-no-iap .v15lsU,html.ios-no-iap #rp_ios_wrap,html.ios-no-iap .rf1213,html.ios-no-iap #nShop{display:none!important}"
     "</style>"
 )
 
@@ -57,6 +58,10 @@ window.IOSRESUMEAUDIO=function(){{var go=function(){{try{{if(typeof ac==='functi
 window.IOSRESTORE=function(btn){{if(!window.IS_IOS_APP())return;var AB=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AppBridge;if(!AB||!AB.restorePurchases){{window.IOSTOAST({m_fail});return;}}if(btn){{if(btn.disabled)return;btn.disabled=true;}}window.IOSTOAST({m_restoring});AB.restorePurchases().then(function(r){{if(btn)btn.disabled=false;var list=(r&&r.purchases)||[];if(typeof GRANT276==='function')GRANT276(list);var restored=(r&&r.restored)||[];if(restored.length>0||list.length>0){{window.IOSTOAST({m_restored});try{{if(typeof TAB!=='undefined'&&TAB==='up'&&typeof upg==='function')upg();}}catch(_){{}}}}else{{window.IOSTOAST({m_none});}}}}).catch(function(){{if(btn)btn.disabled=false;window.IOSTOAST({m_fail});}});}};
 window.addEventListener('DOMContentLoaded',function(){{
   if(!window.IS_IOS_APP())return;
+  document.documentElement.classList.add('ios-no-iap');
+  var hideShopNav=function(){{try{{document.querySelectorAll('button').forEach(function(b){{var t=(b.textContent||'').trim();if(t==='🏪상점'||t==='상점'||t.indexOf('🏪')>=0||(b.dataset&&b.dataset.t==='up')||/^Shop$/i.test(t)){{b.style.display='none';}}}});}}catch(_){{}}}};
+  hideShopNav();
+  try{{new MutationObserver(hideShopNav).observe(document.body,{{childList:true,subtree:true}});}}catch(_){{}}
   if(typeof window.vib==='function'){{
     var _origVib=window.vib;
     window.vib=function(ms,th){{
@@ -114,7 +119,7 @@ def patch_file(fn: str, L: dict) -> None:
     anc_count = s.count(anchor)
     assert anc_count == 1, f"{fn}: expected 1 rf1213 anchor, found {anc_count}"
     restore_html = (
-        "+'<div class=\"iosrp\" id=\"rp_ios_wrap\" style=\"display:'+(window.IS_IOS_APP&&window.IS_IOS_APP()?'flex':'none')+'\">"
+        "+'<div class=\"iosrp\" id=\"rp_ios_wrap\" style=\"display:none\">"
         "<button class=\"v15b\" id=\"rp_ios_btn\" onclick=\"window.IOSRESTORE&&window.IOSRESTORE(this)\">"
         + L["restore_btn"]
         + "</button></div>'"
