@@ -175,7 +175,7 @@ workflows:
               x1 = max(rows[y][1] for y in g)
               cx = (x0 + x1) / 2.0
               cy = (g[0] + g[-1]) / 2.0
-              print("%.1f%% %.1f%%" % (100.0 * cx / w, 100.0 * cy / h))
+              print("%d%% %d%%" % (round(100.0 * cx / w), round(100.0 * cy / h)))
               return 0
 
           if __name__ == "__main__":
