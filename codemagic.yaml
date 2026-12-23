@@ -199,6 +199,24 @@ workflows:
           print("%.3f" % frac)
           sys.exit(0 if frac > 0.5 else 1)
           PY
+          DEPLOYBANG="$CM_BUILD_DIR/deploybang_visible.py"
+          cat > "$DEPLOYBANG" <<'PY'
+          import sys
+          from PIL import Image
+          im = Image.open(sys.argv[1]).convert("RGB")
+          w, h = im.size
+          px = im.load()
+          n = tot = 0
+          for y in range(int(h * 0.645), int(h * 0.695), 2):
+              for x in range(int(w * 0.55), int(w * 0.85), 2):
+                  r, g, b = px[x, y]
+                  tot += 1
+                  if r > 230 and 150 < g < 215 and b < 80:
+                      n += 1
+          frac = n / float(tot) if tot else 0.0
+          print("Deploy! yellow frac %.3f" % frac)
+          sys.exit(0 if frac > 0.5 else 1)
+          PY
           if ! python3 -c "import PIL" > /dev/null 2>&1; then
             tlog "Pillow missing; installing"
             python3 -m pip install --quiet --user pillow >> "$TAP_LOG" 2>&1 || tlog "pip install pillow failed"
@@ -316,6 +334,44 @@ workflows:
           xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_08_after_deploy_20s.png"
           if [ "$MAESTRO_OK" = "1" ]; then
             timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_after_deploy.txt" 2>&1 || true
+          fi
+          # D) Build #7: Tap Deploy! inside the Select Car popup (text tap, fallback point tap at 70%,67%)
+          if [ "$MAESTRO_OK" != "1" ]; then
+            tlog "maestro unavailable; no Deploy! tap"
+          elif [ "$DEPLOY_TAPPED" != "1" ]; then
+            tlog "Deploy was not tapped; skip Deploy! step"
+          else
+            timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_before_deploybang.txt" 2>&1 || true
+            if grep -q 'Select Car' "$SHOT_DIR/maestro_hierarchy_before_deploybang.txt"; then
+              tlog "Select Car found in hierarchy"
+            else
+              tlog "Select Car not found in hierarchy"
+            fi
+            if python3 "$DEPLOYBANG" "$SHOT_DIR/sim_08_after_deploy_20s.png" >> "$TAP_LOG" 2>&1 || grep -q 'Select Car' "$SHOT_DIR/maestro_hierarchy_before_deploybang.txt"; then
+              if tap_text_required "Deploy!" "deploybang_text"; then
+                tlog "Deploy! text tap exit 0"
+              fi
+              sleep 5
+              stamp "after Deploy! text tap +5s"
+              xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_09_after_deploybang_text.png" || true
+              if python3 "$DEPLOYBANG" "$SHOT_DIR/sim_09_after_deploybang_text.png" >> "$TAP_LOG" 2>&1; then
+                tlog "Deploy! button still visible after text tap; fallback point tap 70%,67%"
+                tap_point "70% 67%" "deploybang_point"
+              else
+                tlog "Deploy! button no longer visible after text tap (screen changed)"
+              fi
+            else
+              tlog "Select Car popup not detected; no Deploy! tap"
+            fi
+          fi
+          sleep 5
+          stamp "after Deploy! +5s"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_10_after_deploybang_5s.png" || true
+          sleep 15
+          stamp "after Deploy! +20s"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_11_after_deploybang_20s.png" || true
+          if [ "$MAESTRO_OK" = "1" ]; then
+            timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_after_deploybang.txt" 2>&1 || true
           fi
           cat "$TAP_LOG" || true
           # ===== end Build #4 taps =====
