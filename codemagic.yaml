@@ -420,3 +420,64 @@ workflows:
       - sim_screenshots/*.mp4
       - sim_screenshots/*.txt
       - sim_screenshots/*.log
+
+  ios-testflight:
+    name: Change Tank Tank - iOS TestFlight Internal
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.ppiyakgames.changetanktank
+      node: 22
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        APP_STORE_APPLE_ID: 6851050066
+    scripts:
+      - name: Install JS dependencies
+        script: |
+          npm ci
+      - name: Build iOS web bundle
+        script: |
+          bash scripts/build-ios-web.sh
+      - name: Sync Capacitor iOS project
+        script: |
+          npx cap sync ios
+      - name: Resolve Swift packages
+        script: |
+          xcodebuild -resolvePackageDependencies \
+            -project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME"
+      - name: Set unique build number
+        script: |
+          set -eo pipefail
+          LATEST_BUILD_NUMBER="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)"
+          if ! [[ "$LATEST_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            LATEST_BUILD_NUMBER=0
+          fi
+          NEXT_BUILD_NUMBER="$((LATEST_BUILD_NUMBER + 1))"
+          echo "Latest TestFlight build number: $LATEST_BUILD_NUMBER -> Next: $NEXT_BUILD_NUMBER"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9][0-9]*;/CURRENT_PROJECT_VERSION = $NEXT_BUILD_NUMBER;/g" "$CM_BUILD_DIR/$XCODE_PROJECT/project.pbxproj"
+          grep -nF "CURRENT_PROJECT_VERSION = $NEXT_BUILD_NUMBER;" "$CM_BUILD_DIR/$XCODE_PROJECT/project.pbxproj"
+      - name: Set up code signing (TestFlight internal only)
+        script: |
+          xcode-project use-profiles \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
