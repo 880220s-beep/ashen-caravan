@@ -432,7 +432,7 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.ppiyakgames.changetanktank
       node: 22
-      xcode: latest
+      xcode: "26.6"
       vars:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
