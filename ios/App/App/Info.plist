@@ -22,9 +22,11 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<!-- TODO_REPLACE_WITH_REAL_IOS_ADMOB_APP_ID: Google 공식 iOS 테스트 App ID (출시 전 실제 iOS AdMob App ID로 교체) -->
+	<!-- Codemagic ios-testflight 빌드 시 실제 iOS AdMob ID를 환경변수(admob_ios)로 주입함 (아래 값은 로컬/시뮬레이터용 Google 공식 테스트 ID) -->
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>ADMOB_REWARDED_UNIT_ID</key>
+	<string>ca-app-pub-3940256099942544/1712485313</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

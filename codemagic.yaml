@@ -428,6 +428,8 @@ workflows:
     integrations:
       app_store_connect: Codemagic
     environment:
+      groups:
+        - admob_ios
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.ppiyakgames.changetanktank
@@ -467,6 +469,27 @@ workflows:
         script: |
           xcode-project use-profiles \
             --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Inject real iOS AdMob IDs from Codemagic secrets
+        script: |
+          set -eo pipefail
+          PLIST="$CM_BUILD_DIR/ios/App/App/Info.plist"
+          if [ -z "${IOS_ADMOB_APP_ID:-}" ] || [ -z "${IOS_ADMOB_REWARDED_UNIT_ID:-}" ]; then
+            echo "ERROR: IOS_ADMOB_APP_ID and IOS_ADMOB_REWARDED_UNIT_ID must be set in Codemagic group 'admob_ios'." >&2
+            exit 1
+          fi
+          case "$IOS_ADMOB_APP_ID" in
+            ca-app-pub-3940256099942544*) echo "ERROR: IOS_ADMOB_APP_ID is still Google test ID." >&2; exit 1 ;;
+            ca-app-pub-*~*) ;;
+            *) echo "ERROR: IOS_ADMOB_APP_ID format invalid (expected ca-app-pub-XXX~YYY)." >&2; exit 1 ;;
+          esac
+          case "$IOS_ADMOB_REWARDED_UNIT_ID" in
+            ca-app-pub-3940256099942544*) echo "ERROR: IOS_ADMOB_REWARDED_UNIT_ID is still Google test ID." >&2; exit 1 ;;
+            ca-app-pub-*/*) ;;
+            *) echo "ERROR: IOS_ADMOB_REWARDED_UNIT_ID format invalid (expected ca-app-pub-XXX/YYY)." >&2; exit 1 ;;
+          esac
+          /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $IOS_ADMOB_APP_ID" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :ADMOB_REWARDED_UNIT_ID $IOS_ADMOB_REWARDED_UNIT_ID" "$PLIST"
+          echo "Injected real iOS AdMob IDs into Info.plist (values masked)."
       - name: Build signed IPA
         script: |
           xcode-project build-ipa \

@@ -37,9 +37,16 @@ public class AppBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openUrl", returnType: CAPPluginReturnPromise)
     ]
 
-    // TODO_REPLACE_WITH_REAL_IOS_ADMOB_UNIT_ID
-    // 지금은 Google 공식 iOS 보상형 테스트 광고 단위 ID. 출시 전 실제 iOS AdMob ID로 교체.
-    private static let rewardedUnitId = "ca-app-pub-3940256099942544/1712485313"
+    // Codemagic 빌드 시 Info.plist의 ADMOB_REWARDED_UNIT_ID에 실제 iOS AdMob 광고 단위 ID를 주입함.
+    // 로컬/시뮬레이터 디버그 빌드에서는 Google 공식 iOS 보상형 테스트 ID로 폴백.
+    private static let testRewardedUnitId = "ca-app-pub-3940256099942544/1712485313"
+    private static var rewardedUnitId: String {
+        if let v = Bundle.main.object(forInfoDictionaryKey: "ADMOB_REWARDED_UNIT_ID") as? String {
+            let trimmed = v.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return testRewardedUnitId
+    }
 
     private static let allowedUrlPrefix = "https://880220s-beep.github.io/"
     private static let allProductIds: Set<String> = ["noads", "dia150", "dia500", "dia1200"]
