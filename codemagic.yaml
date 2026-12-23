@@ -87,6 +87,19 @@ workflows:
           # 4) Install (failures fail the build)
           xcrun simctl install "$UDID" "$APP_PATH"
 
+          # portable timeout (macOS has no GNU timeout by default)
+          timeout() {
+            python3 - "$@" <<'PYT'
+          import subprocess, sys
+          secs = float(sys.argv[1])
+          try:
+              sys.exit(subprocess.run(sys.argv[2:], timeout=secs).returncode)
+          except subprocess.TimeoutExpired:
+              print("TIMEOUT after %ss: %s" % (secs, " ".join(sys.argv[2:])), file=sys.stderr)
+              sys.exit(124)
+          PYT
+          }
+
           TS_FILE="$SHOT_DIR/timestamps.txt"
           : > "$TS_FILE"
           stamp() {
@@ -112,9 +125,158 @@ workflows:
           stamp "+90s"
           xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_03_90s.png"
 
+          # ===== Build #4: automatic taps (Maestro CLI) =====
+          TAP_LOG="$SHOT_DIR/tap_log.txt"
+          : > "$TAP_LOG"
+          tlog() { echo "$(date -u +"%Y-%m-%dT%H:%M:%SZ") $*" | tee -a "$TAP_LOG"; }
+          DETECT="$CM_BUILD_DIR/detect_button.py"
+          cat > "$DETECT" <<'PY'
+          import sys
+          from PIL import Image
+
+          def is_continue(p):
+              r, g, b = p
+              return b > 180 and r < 70 and 70 < g < 140
+
+          def is_deploy(p):
+              r, g, b = p
+              return 80 < r < 125 and 60 < g < 95 and b < 40
+
+          def main():
+              path, kind = sys.argv[1], sys.argv[2]
+              im = Image.open(path).convert("RGB")
+              w, h = im.size
+              px = im.load()
+              pred = is_continue if kind == "continue" else is_deploy
+              rows = {}
+              step = 2
+              for y in range(0, h, step):
+                  cnt = 0
+                  xs = []
+                  for x in range(0, w, step):
+                      if pred(px[x, y]):
+                          cnt += 1
+                          xs.append(x)
+                  if cnt * step > w * 0.45:
+                      rows[y] = (min(xs), max(xs))
+              if not rows:
+                  return 1
+              ys = sorted(rows)
+              groups = [[ys[0]]]
+              for y in ys[1:]:
+                  if y - groups[-1][-1] <= step * 2:
+                      groups[-1].append(y)
+                  else:
+                      groups.append([y])
+              g = max(groups, key=len)
+              if len(g) * step < h * 0.02:
+                  return 1
+              x0 = min(rows[y][0] for y in g)
+              x1 = max(rows[y][1] for y in g)
+              cx = (x0 + x1) / 2.0
+              cy = (g[0] + g[-1]) / 2.0
+              print("%.1f%% %.1f%%" % (100.0 * cx / w, 100.0 * cy / h))
+              return 0
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          PY
+          if ! python3 -c "import PIL" > /dev/null 2>&1; then
+            tlog "Pillow missing; installing"
+            python3 -m pip install --quiet --user pillow >> "$TAP_LOG" 2>&1 || tlog "pip install pillow failed"
+          fi
+          python3 -c "import PIL; print('Pillow', PIL.__version__)" >> "$TAP_LOG" 2>&1 || tlog "Pillow not available"
+
+          # Install Maestro CLI (free, open source). Needs Java, which is preinstalled on Codemagic macOS machines.
+          export MAESTRO_CLI_NO_ANALYTICS=1
+          export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+          java -version >> "$TAP_LOG" 2>&1 || tlog "java not found"
+          ( curl -Ls --max-time 120 "https://get.maestro.mobile.dev" | bash ) >> "$SHOT_DIR/maestro_install.log" 2>&1 || tlog "Maestro install failed"
+          export PATH="$PATH:$HOME/.maestro/bin"
+          maestro --version >> "$TAP_LOG" 2>&1 || tlog "maestro not runnable"
+          MAESTRO_OK=0
+          if command -v maestro > /dev/null 2>&1; then MAESTRO_OK=1; fi
+          tlog "maestro available: $MAESTRO_OK"
+
+          maestro_flow() {
+            # $1 = flow file, $2 = log file
+            timeout 240 maestro --udid "$UDID" test "$1" > "$2" 2>&1 || tlog "maestro flow $1 exit=$?"
+          }
+
+          tap_point() {
+            # $1 = "X% Y%", $2 = label
+            local X Y
+            X="$(echo "$1" | cut -d' ' -f1)"; Y="$(echo "$1" | cut -d' ' -f2)"
+            printf 'appId: com.ppiyakgames.changetanktank\n---\n- tapOn:\n    point: "%s,%s"\n' "$X" "$Y" > "$CM_BUILD_DIR/tap_$2.yaml"
+            stamp "tap $2 at $X,$Y"
+            tlog "tap $2 at $X,$Y"
+            maestro_flow "$CM_BUILD_DIR/tap_$2.yaml" "$SHOT_DIR/maestro_tap_$2.log"
+          }
+
+          tap_text() {
+            # $1 = regex text, $2 = label
+            printf 'appId: com.ppiyakgames.changetanktank\n---\n- tapOn:\n    text: "%s"\n    optional: true\n' "$1" > "$CM_BUILD_DIR/taptext_$2.yaml"
+            stamp "tap text $2"
+            tlog "tap text $2 ($1)"
+            maestro_flow "$CM_BUILD_DIR/taptext_$2.yaml" "$SHOT_DIR/maestro_taptext_$2.log"
+          }
+
+          if [ "$MAESTRO_OK" = "1" ]; then
+            # warm up the Maestro iOS driver once (hierarchy dump), with timeout
+            timeout 240 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_before.txt" 2>&1 || tlog "hierarchy before exit=$?"
+          fi
+
+          # A) Tap Continue on the consent popup, if its button is detected
+          CONT="$(python3 "$DETECT" "$SHOT_DIR/sim_03_90s.png" continue 2>>"$TAP_LOG" || true)"
+          if [ "$MAESTRO_OK" = "1" ] && [ -n "$CONT" ]; then
+            tap_point "$CONT" "continue"
+          else
+            tlog "Continue button not detected or maestro unavailable; no Continue tap"
+          fi
+          sleep 6
+          stamp "after Continue +6s"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_05_after_continue.png"
+
+          # B) If Apple's tracking permission prompt appears, choose the deny option
+          if [ "$MAESTRO_OK" = "1" ]; then
+            timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_after_continue.txt" 2>&1 || true
+            if grep -q -E "Ask App Not to Track|Don.t Allow|Don’t Allow" "$SHOT_DIR/maestro_hierarchy_after_continue.txt"; then
+              tap_text "Ask App Not to Track|Don.t Allow|Don’t Allow" "att_deny"
+              sleep 4
+            else
+              tlog "no tracking permission prompt detected in hierarchy"
+            fi
+          fi
+          sleep 4
+          stamp "after popups"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_06_home_after_popups.png"
+
+          # C) Tap Deploy, if its button is detected and no Continue popup is covering it
+          CONT2="$(python3 "$DETECT" "$SHOT_DIR/sim_06_home_after_popups.png" continue 2>>"$TAP_LOG" || true)"
+          DEP="$(python3 "$DETECT" "$SHOT_DIR/sim_06_home_after_popups.png" deploy 2>>"$TAP_LOG" || true)"
+          if [ -n "$CONT2" ]; then
+            tlog "Continue popup still visible after popups step; skip Deploy tap"
+          elif [ "$MAESTRO_OK" = "1" ] && [ -n "$DEP" ]; then
+            tap_point "$DEP" "deploy"
+          else
+            tlog "Deploy button not detected or maestro unavailable; no Deploy tap"
+          fi
+          sleep 5
+          stamp "after Deploy +5s"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_07_after_deploy_5s.png"
+          sleep 15
+          stamp "after Deploy +20s"
+          xcrun simctl io "$UDID" screenshot "$SHOT_DIR/sim_08_after_deploy_20s.png"
+          if [ "$MAESTRO_OK" = "1" ]; then
+            timeout 120 maestro --udid "$UDID" hierarchy > "$SHOT_DIR/maestro_hierarchy_after_deploy.txt" 2>&1 || true
+          fi
+          cat "$TAP_LOG" || true
+          # ===== end Build #4 taps =====
+
           # 8) Stop the screen recording cleanly so the MP4 moov atom is finalized
           kill -INT "$REC_PID" 2>/dev/null || true
           wait "$REC_PID" 2>/dev/null || true
+
 
           # 9) Running check, terminate, warm relaunch, +20s screenshot
           {
